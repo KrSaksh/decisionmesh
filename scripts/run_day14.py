@@ -43,6 +43,7 @@ def write_results(results) -> None:
         "input_length",
         "word_count",
         "has_math_expression",
+        "is_calculable_expression",
         "has_code_indicators",
         "estimated_complexity",
         "initial_strategy",
@@ -74,6 +75,7 @@ def write_results(results) -> None:
                     "has_math_expression": (
                         result.features.has_math_expression
                     ),
+                    "is_calculable_expression": result.features.is_calculable_expression,
                     "has_code_indicators": (
                         result.features.has_code_indicators
                     ),

@@ -67,7 +67,7 @@ def test_easy_task_uses_cheap_model():
 
 def test_low_confidence_decision_falls_back_to_strong_model():
     class LowConfidenceDecisionEngine:
-        def decide(self, task: Task) -> Decision:
+        def decide(self, task: Task, features) -> Decision:
             return Decision(
                 strategy=Strategy.CHEAP_MODEL,
                 model="cheap-model",

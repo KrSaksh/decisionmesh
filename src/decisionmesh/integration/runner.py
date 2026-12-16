@@ -25,7 +25,7 @@ class IntegrationRunner:
     def run(self, task: Task) -> IntegrationResult:
         features = self.feature_extractor.extract(task)
 
-        initial_decision = self.decision_engine.decide(task)
+        initial_decision = self.decision_engine.decide(task, features)
         final_decision = self.policy_engine.apply(initial_decision)
 
         execution = self.executor.execute(task, final_decision)

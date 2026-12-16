@@ -1,68 +1,99 @@
+
+from decisionmesh.features import FeatureExtractor, TaskFeatures
 from decisionmesh.models import Strategy, Task, TaskType
 from decisionmesh.router import DeterministicRouter
 
 
-def test_math_task_routes_to_tool():
-    router = DeterministicRouter()
-    
+def route(task: Task):
+    features = FeatureExtractor().extract(task)
+    return DeterministicRouter().route(task, features)
+
+
+def test_math_expression_routes_to_tool():
     task = Task(
         id="math-001",
-        input="Calculate 17 * 24",
+        input="17 * 24",
         task_type=TaskType.MATH,
         complexity=0.9,
     )
-    
-    decision = router.route(task)
-    
+
+    decision = route(task)
+
     assert decision.strategy == Strategy.TOOL
     assert decision.model is None
 
-def test_low_complexity_task_routes_to_cheap_model():
-    router = DeterministicRouter()
-    
+
+def test_math_question_routes_to_strong_model():
+    task = Task(
+        id="math-002",
+        input="Calculate the area of a circle",
+        task_type=TaskType.MATH,
+    )
+
+    decision = route(task)
+
+    assert decision.strategy == Strategy.STRONG_MODEL
+
+
+def test_code_task_routes_to_strong_model():
+    task = Task(
+        id="code-001",
+        input="Write a function to sort a list",
+        task_type=TaskType.CODE,
+        complexity=0.1,
+    )
+
+    decision = route(task)
+
+    assert decision.strategy == Strategy.STRONG_MODEL
+
+
+def test_low_extracted_complexity_routes_to_cheap_model():
     task = Task(
         id="cheap-001",
         input="What is the capital of France?",
-        complexity=0.2,
+        complexity=0.9,
     )
-    
-    decision = router.route(task)
-    
+
+    decision = route(task)
+
     assert decision.strategy == Strategy.CHEAP_MODEL
     assert decision.model == "cheap-model"
-    
-def test_high_complexity_task_routes_to_strong_model():
-    router = DeterministicRouter()
-    
+
+
+def test_high_extracted_complexity_routes_to_strong_model():
     task = Task(
         id="strong-001",
-        input="Analyze the tradeoffs between microservices and a monolith.",
-        complexity=0.8,
+        input="Explain how distributed systems handle failures, consensus, replication, and network partitions.",
+        complexity=0.1,
     )
-    
-    decision = router.route(task)
-    
+
+    decision = route(task)
+
     assert decision.strategy == Strategy.STRONG_MODEL
     assert decision.model == "strong-model"
 
+
 def test_complexity_boundary():
     router = DeterministicRouter()
-    
-    low = router.route(
-        Task(
-            id="boundary-low",
-            input="Boundary test",
-            complexity=0.39,
-        )
+
+    task = Task(id="boundary", input="Boundary test")
+
+    low_features = TaskFeatures(
+        input_length=13,
+        word_count=2,
+        has_math_expression=False,
+        is_calculable_expression=False,
+        has_code_indicators=False,
+        estimated_complexity=0.39,
     )
-    
-    high = router.route(
-        Task(
-            id="boundary-high",
-            input="Boundary test",
-            complexity=0.40,
-        )
+
+    high_features = low_features.model_copy(
+        update={"estimated_complexity": 0.40}
     )
-    
+
+    low = router.route(task, low_features)
+    high = router.route(task, high_features)
+
     assert low.strategy == Strategy.CHEAP_MODEL
     assert high.strategy == Strategy.STRONG_MODEL
