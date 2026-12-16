@@ -53,6 +53,9 @@ def write_results(results) -> None:
         "latency_ms",
         "estimated_cost",
         "actual_cost",
+        "cost_source",
+        "input_tokens",
+        "output_tokens",
         "error",
     ]
 
@@ -85,6 +88,9 @@ def write_results(results) -> None:
                     "latency_ms": result.latency_ms,
                     "estimated_cost": result.estimated_cost,
                     "actual_cost": result.actual_cost,
+                    "cost_source": result.cost_source,
+                    "input_tokens": result.input_tokens,
+                    "output_tokens": result.output_tokens,
                     "error": result.error,
                 }
             )
@@ -112,7 +118,18 @@ def print_report(results) -> None:
         else 0.0
     )
     estimated_cost = sum(result.estimated_cost for result in results)
-    actual_cost = sum(result.actual_cost for result in results)
+
+    known_costs = [
+        result.actual_cost
+        for result in results
+        if result.actual_cost is not None
+    ]
+
+    actual_cost = sum(known_costs)
+    unknown_cost_count = sum(
+        result.actual_cost is None
+        for result in results
+    )
 
     print("\nDecisionMesh Day 14 Integration Run")
     print("=" * 40)
@@ -127,7 +144,11 @@ def print_report(results) -> None:
     print(f"Fallbacks:          {fallbacks}")
     print(f"Average latency:    {average_latency:.4f} ms")
     print(f"Estimated cost:     {estimated_cost:.4f}")
-    print(f"Actual cost:        {actual_cost:.4f}")
+    print(
+        f"Known actual cost:  {actual_cost:.4f}"
+        f" ({len(known_costs)} executions)"
+    )
+    print(f"Unknown costs:      {unknown_cost_count}")
 
     print("\nInitial strategies:")
     for strategy in sorted(initial_counts):

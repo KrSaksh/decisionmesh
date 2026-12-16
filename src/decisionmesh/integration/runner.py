@@ -1,3 +1,4 @@
+
 from decisionmesh.decision import DecisionEngine
 from decisionmesh.execution import Executor
 from decisionmesh.features import FeatureExtractor
@@ -42,5 +43,8 @@ class IntegrationRunner:
             latency_ms=execution.latency_ms,
             estimated_cost=final_decision.estimated_cost,
             actual_cost=execution.actual_cost,
+            cost_source=execution.cost_source,
+            input_tokens=execution.input_tokens,
+            output_tokens=execution.output_tokens,
             error=execution.error,
         )

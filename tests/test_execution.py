@@ -43,7 +43,8 @@ def test_execute_cheap_model(executor: Executor):
     assert result.success is True
     assert result.output == "Mock response to: Hello"
     assert result.latency_ms >= 0
-    assert result.actual_cost == pytest.approx(0.001)
+    assert result.actual_cost is None
+    assert result.cost_source == "unknown"
     assert result.error is None
 
 
@@ -67,7 +68,8 @@ def test_execute_strong_model(executor: Executor):
     assert result.success is True
     assert result.output == "Mock response to: Solve this problem"
     assert result.latency_ms >= 0
-    assert result.actual_cost == pytest.approx(0.01)
+    assert result.actual_cost is None
+    assert result.cost_source == "unknown"
     assert result.error is None
     
 def test_execute_calculator(executor: Executor):
@@ -91,6 +93,7 @@ def test_execute_calculator(executor: Executor):
     assert result.output == "20.0"
     assert result.latency_ms >= 0
     assert result.actual_cost == pytest.approx(0.0)
+    assert result.cost_source == "tool"
     assert result.error is None
     
 
@@ -114,7 +117,8 @@ def test_execute_calculator_failure(executor: Executor):
     assert result.success is False
     assert result.output is None
     assert result.latency_ms >= 0
-    assert result.actual_cost == pytest.approx(0.0)
+    assert result.actual_cost is None
+    assert result.cost_source == "unknown"
     assert result.error == "Cannot divide by zero."
 
 
@@ -136,7 +140,8 @@ def test_execute_unsupported_strategy(executor: Executor):
     assert result.success is False
     assert result.output is None
     assert result.latency_ms >= 0
-    assert result.actual_cost == pytest.approx(0.0)
+    assert result.actual_cost is None
+    assert result.cost_source == "unknown"
     assert "Unsupported execution strategy" in result.error
 
 def test_model_failure_returns_failed_execution_result():
