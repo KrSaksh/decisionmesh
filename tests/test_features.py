@@ -82,3 +82,27 @@ def test_rejects_unsupported_python_expression():
     )
 
     assert features.is_calculable_expression is False
+
+
+def test_detects_math_expression_inside_natural_language():
+    features = FeatureExtractor().extract(
+        Task(
+            id="task-8",
+            input="Calculate 17 * 23",
+            task_type=TaskType.MATH,
+        )
+    )
+
+    assert features.has_math_expression is True
+    assert features.is_calculable_expression is True
+
+
+def test_detects_math_question_inside_natural_language():
+    features = FeatureExtractor().extract(
+        Task(
+            id="task-9",
+            input="What is 10 + 20?",
+        )
+    )
+
+    assert features.is_calculable_expression is True

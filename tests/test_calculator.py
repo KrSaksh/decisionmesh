@@ -51,5 +51,5 @@ def test_empty_expression(calculator):
 
 
 def test_unsupported_expression(calculator):
-    with pytest.raises(ValueError, match="Unsupported expression"):
+    with pytest.raises(ValueError, match="Invalid arithmetic expression"):
         calculator.calculate("abs(-5)")

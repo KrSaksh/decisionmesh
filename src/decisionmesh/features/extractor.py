@@ -4,6 +4,7 @@ import ast
 from pydantic import BaseModel, Field
 
 from decisionmesh.models import Task, TaskType
+from decisionmesh.tools.arithmetic import extract_arithmetic_expression
 
 
 class TaskFeatures(BaseModel):
@@ -42,7 +43,7 @@ class FeatureExtractor:
         words = text.split()
         lower_text = text.lower()
 
-        is_calculable = self._is_calculable_expression(text)
+        is_calculable = extract_arithmetic_expression(text) is not None
 
         has_math_expression = (
             task.task_type == TaskType.MATH or is_calculable
