@@ -25,4 +25,7 @@ class ExecutionResult(BaseModel):
     input_tokens: int | None = Field(default=None, ge=0)
     output_tokens: int | None = Field(default=None, ge=0)
 
+    # Derived from provider tokens and configured rates, not an invoice amount.
+    usage_estimated_cost: float | None = Field(default=None, ge=0.0)
+
     error: str | None = None

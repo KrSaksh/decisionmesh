@@ -41,6 +41,11 @@ def test_task_rejects_invalid_complexity():
         )
 
 
+def test_task_rejects_whitespace_only_input():
+    with pytest.raises(ValidationError, match="Task input cannot be blank"):
+        Task(id="task-blank", input=" \n\t")
+
+
 def test_decision():
     decision = Decision(
         strategy=Strategy.CHEAP_MODEL,

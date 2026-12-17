@@ -2,7 +2,12 @@ import pytest
 
 from decisionmesh.execution import Executor
 from decisionmesh.models import Decision, Strategy, Task, TaskType
-from decisionmesh.models.llm import CheapModel, ModelRunner, StrongModel
+from decisionmesh.models.llm import (
+    CheapModel,
+    ModelResponse,
+    ModelRunner,
+    StrongModel,
+)
 from decisionmesh.tools import Calculator
 
 
@@ -13,6 +18,32 @@ class FailingModel(ModelRunner):
     
     def generate(self, prompt: str) -> str:
         raise RuntimeError("Model execution failed.")
+
+
+class EmptyModel(ModelRunner):
+    @property
+    def name(self) -> str:
+        return "empty-model"
+
+    def generate(self, prompt: str) -> str:
+        return "  \n"
+
+
+class UsageModel(ModelRunner):
+    @property
+    def name(self) -> str:
+        return "usage-model"
+
+    def generate(self, prompt: str) -> str:
+        return f"Response to {prompt}"
+
+    def generate_with_usage(self, prompt: str) -> ModelResponse:
+        return ModelResponse(
+            text=self.generate(prompt),
+            input_tokens=12,
+            output_tokens=7,
+            usage_estimated_cost=0.00031,
+        )
     
 @pytest.fixture
 def executor() -> Executor:
@@ -170,6 +201,53 @@ def test_model_failure_returns_failed_execution_result():
     assert result.output is None
     assert result.error == "Model execution failed."
     assert result.latency_ms >= 0
+
+
+def test_empty_model_response_returns_failed_execution_result():
+    executor = Executor(
+        cheap_model=EmptyModel(),
+        strong_model=StrongModel(),
+        calculator=Calculator(),
+    )
+    task = Task(id="empty-output", input="Hello")
+    decision = Decision(
+        strategy=Strategy.CHEAP_MODEL,
+        model="empty-model",
+        confidence=0.85,
+        estimated_cost=0.001,
+        reason="Test empty response.",
+    )
+
+    result = executor.execute(task, decision)
+
+    assert result.success is False
+    assert result.output is None
+    assert result.error == "Model returned an empty response."
+
+
+def test_model_usage_is_preserved_without_claiming_actual_cost():
+    executor = Executor(
+        cheap_model=UsageModel(),
+        strong_model=StrongModel(),
+        calculator=Calculator(),
+    )
+    result = executor.execute(
+        Task(id="usage", input="Hello"),
+        Decision(
+            strategy=Strategy.CHEAP_MODEL,
+            model="usage-model",
+            confidence=0.9,
+            estimated_cost=0.001,
+            reason="Test provider usage.",
+        ),
+    )
+
+    assert result.success is True
+    assert result.input_tokens == 12
+    assert result.output_tokens == 7
+    assert result.usage_estimated_cost == pytest.approx(0.00031)
+    assert result.actual_cost is None
+    assert result.cost_source == "unknown"
     
 def test_unsupported_strategy_returns_failed_execution_result():
     executor = Executor(

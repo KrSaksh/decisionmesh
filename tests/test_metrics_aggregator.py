@@ -134,6 +134,43 @@ def test_tracks_estimated_costs(aggregator):
     assert summary.estimated_cost_known_count == 2
 
 
+def test_tracks_provider_usage_separately_from_router_and_actual_cost(aggregator):
+    records = [
+        BenchmarkRecord(
+            task_id="task-1",
+            success=True,
+            is_correct=True,
+            latency_ms=10.0,
+            strategy="cheap_model",
+            estimated_cost=0.001,
+            usage_estimated_cost=0.0004,
+            input_tokens=25,
+            output_tokens=10,
+        ),
+        BenchmarkRecord(
+            task_id="task-2",
+            success=True,
+            is_correct=False,
+            latency_ms=20.0,
+            strategy="strong_model",
+            input_tokens=100,
+            output_tokens=30,
+        ),
+    ]
+
+    summary = aggregator.aggregate(records)
+
+    assert summary.estimated_cost_total == pytest.approx(0.001)
+    assert summary.usage_estimated_cost_total == pytest.approx(0.0004)
+    assert summary.usage_estimated_cost_known_count == 1
+    assert summary.input_tokens_total_known == 125
+    assert summary.input_tokens_known_count == 2
+    assert summary.output_tokens_total_known == 40
+    assert summary.output_tokens_known_count == 2
+    assert summary.actual_cost_known_count == 0
+    assert summary.actual_cost_unknown_count == 2
+
+
 def test_tracks_strategy_distribution(aggregator):
     records = [
         BenchmarkRecord(
@@ -167,6 +204,33 @@ def test_tracks_strategy_distribution(aggregator):
     }
 
 
+def test_tracks_attempts_and_fallbacks(aggregator):
+    records = [
+        BenchmarkRecord(
+            task_id="task-1",
+            success=True,
+            is_correct=True,
+            latency_ms=10.0,
+            strategy="strong_model",
+            attempt_count=2,
+            fallback_used=True,
+        ),
+        BenchmarkRecord(
+            task_id="task-2",
+            success=True,
+            is_correct=True,
+            latency_ms=20.0,
+            strategy="tool",
+        ),
+    ]
+
+    summary = aggregator.aggregate(records)
+
+    assert summary.total_attempts == 3
+    assert summary.extra_attempts == 1
+    assert summary.fallback_tasks == 1
+
+
 def test_empty_dataset_returns_zero_metrics(aggregator):
     summary = aggregator.aggregate([])
 
@@ -176,6 +240,9 @@ def test_empty_dataset_returns_zero_metrics(aggregator):
     assert summary.p95_latency_ms is None
     assert summary.actual_cost_unknown_count == 0
     assert summary.strategy_distribution == {}
+    assert summary.total_attempts == 0
+    assert summary.extra_attempts == 0
+    assert summary.fallback_tasks == 0
 
 
 def test_zero_actual_cost_is_not_treated_as_unknown(aggregator):

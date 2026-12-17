@@ -33,9 +33,13 @@ class StrongModelBaselineRunner:
 
     def run(self, case: BenchmarkCase) -> BaselineResult:
         start = time.perf_counter()
+        response = None
 
         try:
-            output = self.strong_model.generate(case.task.input)
+            response = self.strong_model.generate_with_usage(case.task.input)
+            output = response.text
+            if not output.strip():
+                raise ValueError("Model returned an empty response.")
             latency_ms = (time.perf_counter() - start) * 1000
 
             execution = ExecutionResult(
@@ -44,6 +48,11 @@ class StrongModelBaselineRunner:
                 latency_ms=latency_ms,
                 actual_cost=None,
                 cost_source="unknown",
+                input_tokens=response.input_tokens if response is not None else None,
+                output_tokens=response.output_tokens if response is not None else None,
+                usage_estimated_cost=(
+                    response.usage_estimated_cost if response is not None else None
+                ),
             )
 
         except Exception as exc:  # noqa: BLE001

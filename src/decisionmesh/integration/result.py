@@ -22,10 +22,12 @@ class IntegrationResult(BaseModel):
     success: bool
     output: str | None = None
 
-    # Execution time for the selected strategy, not total API request time.
+    # Total execution time across attempts, not total API request time.
     latency_ms: float = Field(ge=0.0)
+    attempt_count: int = Field(default=1, ge=1)
+    fallback_reason: str | None = None
 
-    # Estimated cost from the routing decision.
+    # Estimated cost from all selected execution attempts.
     estimated_cost: float = Field(ge=0.0)
 
     # Actual cost is unknown until provider usage is available.
@@ -34,5 +36,6 @@ class IntegrationResult(BaseModel):
 
     input_tokens: int | None = Field(default=None, ge=0)
     output_tokens: int | None = Field(default=None, ge=0)
+    usage_estimated_cost: float | None = Field(default=None, ge=0.0)
 
     error: str | None = None

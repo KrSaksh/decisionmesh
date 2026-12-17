@@ -106,3 +106,49 @@ def test_detects_math_question_inside_natural_language():
     )
 
     assert features.is_calculable_expression is True
+
+
+def test_does_not_mark_math_inside_explanation_as_tool_calculable():
+    features = FeatureExtractor().extract(
+        Task(id="task-10", input="Explain why 2 + 2 equals 4.")
+    )
+
+    assert features.has_math_expression is True
+    assert features.is_calculable_expression is False
+
+
+def test_does_not_mark_mixed_calculation_and_explanation_as_tool_calculable():
+    features = FeatureExtractor().extract(
+        Task(
+            id="task-11",
+            input="Calculate 17 * 23 and explain the method.",
+            task_type=TaskType.MATH,
+        )
+    )
+
+    assert features.has_math_expression is True
+    assert features.is_calculable_expression is False
+
+
+def test_direct_natural_language_calculation_is_tool_calculable():
+    features = FeatureExtractor().extract(
+        Task(id="task-12", input="Please calculate the value of 10 + 20?")
+    )
+
+    assert features.is_calculable_expression is True
+
+
+def test_does_not_treat_class_mention_as_code():
+    features = FeatureExtractor().extract(
+        Task(id="task-13", input="Explain the class of a Python object.")
+    )
+
+    assert features.has_code_indicators is False
+
+
+def test_detects_class_definition_as_code():
+    features = FeatureExtractor().extract(
+        Task(id="task-14", input="class User: pass")
+    )
+
+    assert features.has_code_indicators is True

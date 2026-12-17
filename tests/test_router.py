@@ -35,6 +35,18 @@ def test_math_question_routes_to_strong_model():
     assert decision.strategy == Strategy.STRONG_MODEL
 
 
+def test_math_explanation_with_expression_routes_to_strong_model():
+    task = Task(
+        id="math-003",
+        input="Explain why 2 + 2 equals 4.",
+        task_type=TaskType.MATH,
+    )
+
+    decision = route(task)
+
+    assert decision.strategy == Strategy.STRONG_MODEL
+
+
 def test_code_task_routes_to_strong_model():
     task = Task(
         id="code-001",
@@ -72,6 +84,58 @@ def test_high_extracted_complexity_routes_to_strong_model():
 
     assert decision.strategy == Strategy.STRONG_MODEL
     assert decision.model == "strong-model"
+
+
+def test_short_classification_routes_to_cheap_model():
+    task = Task(
+        id="classification-short",
+        input="Classify this review as positive or negative.",
+        task_type=TaskType.CLASSIFICATION,
+    )
+
+    decision = route(task)
+
+    assert decision.strategy == Strategy.CHEAP_MODEL
+
+
+def test_short_extraction_routes_to_cheap_model():
+    task = Task(
+        id="extraction-short",
+        input="Extract the country: Germany.",
+        task_type=TaskType.EXTRACTION,
+    )
+
+    decision = route(task)
+
+    assert decision.strategy == Strategy.CHEAP_MODEL
+
+
+def test_long_classification_routes_to_strong_model():
+    task = Task(
+        id="classification-long",
+        input=(
+            "Classify the sentiment of this detailed review and account for "
+            "the customer's mixed experience across delivery, product quality, "
+            "support, and the final resolution before choosing a label."
+        ),
+        task_type=TaskType.CLASSIFICATION,
+    )
+
+    decision = route(task)
+
+    assert decision.strategy == Strategy.STRONG_MODEL
+
+
+def test_ordinary_class_mention_does_not_force_strong_model():
+    task = Task(
+        id="general-class-word",
+        input="Class in Python?",
+        task_type=TaskType.GENERAL,
+    )
+
+    decision = route(task)
+
+    assert decision.strategy == Strategy.CHEAP_MODEL
 
 
 def test_complexity_boundary():

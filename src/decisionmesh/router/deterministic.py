@@ -1,6 +1,14 @@
 
 from decisionmesh.features import TaskFeatures
-from decisionmesh.models import Decision, Strategy, Task, TaskType
+from decisionmesh.models import (
+    CHEAP_MODEL_ESTIMATED_COST,
+    STRONG_MODEL_ESTIMATED_COST,
+    TOOL_ESTIMATED_COST,
+    Decision,
+    Strategy,
+    Task,
+    TaskType,
+)
 
 
 class DeterministicRouter:
@@ -14,21 +22,45 @@ class DeterministicRouter:
                 strategy=Strategy.TOOL,
                 model=None,
                 confidence=0.99,
-                estimated_cost=0.0,
-                reason="Supported arithmetic expression routed to calculator.",
+                estimated_cost=TOOL_ESTIMATED_COST,
+                reason="Direct supported arithmetic request routed to calculator.",
             )
 
         if (
-            task.task_type == TaskType.MATH
-            or task.task_type == TaskType.CODE
+            task.task_type in (TaskType.MATH, TaskType.CODE)
+            or features.has_math_expression
             or features.has_code_indicators
         ):
             return Decision(
                 strategy=Strategy.STRONG_MODEL,
                 model="strong-model",
                 confidence=0.80,
-                estimated_cost=0.01,
-                reason="Specialized task requires the strong model.",
+                estimated_cost=STRONG_MODEL_ESTIMATED_COST,
+                reason="Math or code reasoning requires the strong model.",
+            )
+
+        if task.task_type in (TaskType.CLASSIFICATION, TaskType.EXTRACTION):
+            if features.estimated_complexity < 0.7:
+                return Decision(
+                    strategy=Strategy.CHEAP_MODEL,
+                    model="cheap-model",
+                    confidence=0.85,
+                    estimated_cost=CHEAP_MODEL_ESTIMATED_COST,
+                    reason=(
+                        "Short classification or extraction task routed "
+                        "to the cheap model."
+                    ),
+                )
+
+            return Decision(
+                strategy=Strategy.STRONG_MODEL,
+                model="strong-model",
+                confidence=0.80,
+                estimated_cost=STRONG_MODEL_ESTIMATED_COST,
+                reason=(
+                    "Long classification or extraction task routed "
+                    "to the strong model."
+                ),
             )
 
         if features.estimated_complexity < 0.4:
@@ -36,7 +68,7 @@ class DeterministicRouter:
                 strategy=Strategy.CHEAP_MODEL,
                 model="cheap-model",
                 confidence=0.85,
-                estimated_cost=0.001,
+                estimated_cost=CHEAP_MODEL_ESTIMATED_COST,
                 reason="Low extracted complexity routed to the cheap model.",
             )
 
@@ -44,6 +76,6 @@ class DeterministicRouter:
             strategy=Strategy.STRONG_MODEL,
             model="strong-model",
             confidence=0.80,
-            estimated_cost=0.01,
+            estimated_cost=STRONG_MODEL_ESTIMATED_COST,
             reason="Higher extracted complexity routed to the strong model.",
         )

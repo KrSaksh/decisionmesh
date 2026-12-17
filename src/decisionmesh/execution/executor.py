@@ -23,21 +23,25 @@ class Executor:
         """Execute a decision and return a normalized result."""
 
         start = time.perf_counter()
+        input_tokens = None
+        output_tokens = None
+        usage_estimated_cost = None
 
         try:
             if decision.strategy == Strategy.CHEAP_MODEL:
-                output = self.cheap_model.generate(task.input)
+                response = self.cheap_model.generate_with_usage(task.input)
 
                 actual_cost = None
                 cost_source = "unknown"
 
             elif decision.strategy == Strategy.STRONG_MODEL:
-                output = self.strong_model.generate(task.input)
+                response = self.strong_model.generate_with_usage(task.input)
 
                 actual_cost = None
                 cost_source = "unknown"
 
             elif decision.strategy == Strategy.TOOL:
+                response = None
                 output = str(self.calculator.calculate(task.input))
 
                 actual_cost = 0.0
@@ -48,6 +52,18 @@ class Executor:
                     f"Unsupported execution strategy: {decision.strategy}"
                 )
 
+            if response is not None:
+                output = response.text
+                input_tokens = response.input_tokens
+                output_tokens = response.output_tokens
+                usage_estimated_cost = response.usage_estimated_cost
+
+            if (
+                decision.strategy in (Strategy.CHEAP_MODEL, Strategy.STRONG_MODEL)
+                and not output.strip()
+            ):
+                raise ValueError("Model returned an empty response.")
+
             latency_ms = (time.perf_counter() - start) * 1000
 
             return ExecutionResult(
@@ -56,6 +72,9 @@ class Executor:
                 latency_ms=latency_ms,
                 actual_cost=actual_cost,
                 cost_source=cost_source,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                usage_estimated_cost=usage_estimated_cost,
             )
 
         except Exception as exc:  # noqa: BLE001
@@ -69,5 +88,8 @@ class Executor:
                 latency_ms=latency_ms,
                 actual_cost=None,
                 cost_source="unknown",
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                usage_estimated_cost=usage_estimated_cost,
                 error=str(exc),
             )

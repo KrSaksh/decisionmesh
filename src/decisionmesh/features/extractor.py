@@ -1,5 +1,5 @@
 
-import ast
+import re
 
 from pydantic import BaseModel, Field
 
@@ -21,19 +21,18 @@ class TaskFeatures(BaseModel):
 class FeatureExtractor:
     """Extract deterministic routing features from a task."""
 
-    _ALLOWED_AST_NODES = (
-        ast.Expression,
-        ast.Constant,
-        ast.BinOp,
-        ast.UnaryOp,
-        ast.Add,
-        ast.Sub,
-        ast.Mult,
-        ast.Div,
-        ast.Pow,
-        ast.Mod,
-        ast.USub,
-        ast.UAdd,
+    _DIRECT_CALCULATION_PREFIX = re.compile(
+        r"(?:(?:please\s+)?(?:calculate|compute|evaluate|solve)|"
+        r"what\s+is|what's|how\s+much\s+is)"
+        r"(?:\s+the\s+value\s+of)?",
+        re.IGNORECASE,
+    )
+    _CODE_PATTERNS = (
+        re.compile(r"\bdef\s+[A-Za-z_]\w*\s*\("),
+        re.compile(r"\bclass\s+[A-Za-z_]\w*(?:\s*\([^)]*\))?\s*:"),
+        re.compile(r"\bfrom\s+[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*\s+import\b"),
+        re.compile(r"\bimport\s+[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*"),
+        re.compile(r"\bfunction\s+[A-Za-z_$][\w$]*\s*\("),
     )
 
     def extract(self, task: Task) -> TaskFeatures:
@@ -41,26 +40,15 @@ class FeatureExtractor:
 
         text = task.input.strip()
         words = text.split()
-        lower_text = text.lower()
+        expression = extract_arithmetic_expression(text)
+        is_calculable = self._is_direct_calculation_request(text, expression)
 
-        is_calculable = extract_arithmetic_expression(text) is not None
-
-        has_math_expression = (
-            task.task_type == TaskType.MATH or is_calculable
-        )
+        has_math_expression = task.task_type == TaskType.MATH or expression is not None
 
         code_indicators = (
             task.task_type == TaskType.CODE
             or "```" in text
-            or any(
-                self._contains_code_pattern(lower_text, pattern)
-                for pattern in (
-                    "def ",
-                    "class ",
-                    "import ",
-                    "function ",
-                )
-            )
+            or any(pattern.search(text) for pattern in self._CODE_PATTERNS)
         )
 
         estimated_complexity = self._estimate_complexity(
@@ -79,36 +67,31 @@ class FeatureExtractor:
             estimated_complexity=estimated_complexity,
         )
 
-    def _is_calculable_expression(self, text: str) -> bool:
-        """Check whether the input contains only supported arithmetic syntax."""
+    def _is_direct_calculation_request(
+        self,
+        text: str,
+        expression: str | None,
+    ) -> bool:
+        """Allow tool routing only for an expression or direct calculation ask."""
 
-        try:
-            tree = ast.parse(text, mode="eval")
-        except SyntaxError:
+        if expression is None:
             return False
 
-        nodes = list(ast.walk(tree))
+        if expression.strip() == text.strip():
+            return True
 
-        if not any(isinstance(node, (ast.BinOp, ast.UnaryOp)) for node in nodes):
+        match = re.search(re.escape(expression), text)
+        if match is None:
             return False
 
-        for node in nodes:
-            if not isinstance(node, self._ALLOWED_AST_NODES):
-                return False
+        prefix = text[: match.start()].strip()
+        suffix = text[match.end() :].strip()
+        prefix_is_direct = (
+            not prefix or self._DIRECT_CALCULATION_PREFIX.fullmatch(prefix) is not None
+        )
+        suffix_is_punctuation = re.fullmatch(r"[?.!]*", suffix) is not None
 
-            if isinstance(node, ast.Constant):
-                if isinstance(node.value, bool):
-                    return False
-
-                if not isinstance(node.value, (int, float)):
-                    return False
-
-        return True
-
-    def _contains_code_pattern(self, text: str, pattern: str) -> bool:
-        """Check for basic code-related patterns."""
-
-        return pattern in text
+        return prefix_is_direct and suffix_is_punctuation
 
     def _estimate_complexity(
         self,

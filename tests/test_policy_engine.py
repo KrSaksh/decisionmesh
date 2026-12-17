@@ -69,3 +69,16 @@ def test_tool_decision_is_preserced_when_confident():
     result = engine.apply(decision)
     
     assert result == decision
+
+
+def test_engine_applies_bounded_fallback_after_execution_failure():
+    engine = PolicyEngine(
+        confidence_policy=ConfidencePolicy(threshold=0.75),
+        fallback_policy=FallbackPolicy(),
+    )
+    decision = make_decision(Strategy.CHEAP_MODEL, confidence=0.85)
+
+    result = engine.apply_after_execution_failure(decision)
+
+    assert result.strategy == Strategy.STRONG_MODEL
+    assert result.estimated_cost == 0.011
